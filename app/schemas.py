@@ -24,6 +24,21 @@ class ShardInfo(BaseModel):
     path: str
     original_path: str
     size_bytes: int
+    generation: int = Field(
+        default=0,
+        description="Incremented by each successful text revision.",
+    )
+
+
+class ShardRevision(BaseModel):
+    text: str = Field(
+        ...,
+        description=(
+            "Replacement original text for this shard. Only this shard's "
+            "word count is recomputed; already accepted merges keep the "
+            "version they snapshotted."
+        ),
+    )
 
 
 class WordCountResponse(BaseModel):
@@ -64,5 +79,6 @@ class ExecutorStatus(BaseModel):
 
 class FilesystemInfo(BaseModel):
     originals_dir: dict
+    retired_dir: dict
     executors: dict[str, dict]
     note: str

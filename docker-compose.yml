@@ -15,6 +15,10 @@ services:
       SHUFFLE_EXEC_A_DIR: /data/exec-a
       SHUFFLE_EXEC_B_DIR: /data/exec-b
       SHUFFLE_MANIFEST: /data/state/manifest.json
+      # Superseded word-count files are parked here, outside both tmpfs, so
+      # a revision frees the old file's tmpfs bytes immediately while an
+      # already accepted merge can still read the version it snapshotted.
+      SHUFFLE_RETIRED_DIR: /data/state/retired
     tmpfs:
       # Two independent tmpfs mounts => two distinct block devices.
       - /data/exec-a:size=64m,mode=1777

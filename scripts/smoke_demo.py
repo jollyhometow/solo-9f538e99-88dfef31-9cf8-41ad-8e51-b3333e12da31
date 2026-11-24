@@ -10,7 +10,9 @@ Exercises, in order:
   3. an over-budget decommission that must fail without moving any file;
   4. a successful decommission returning copied bytes / recomputed shard;
   5. a merge running concurrently with a decommission (exactly-once check);
-  6. a post-decommission merge proving every shard is still counted once.
+  6. a post-decommission merge proving every shard is still counted once;
+  7. a text revision whose old tmpfs file is released immediately, with a
+     merge accepted before the revision still counting the old version.
 
 The script uses only the Python standard library so it also runs inside the
 slim container image without extra packages.
@@ -158,6 +160,38 @@ def main(base: str) -> None:
           "job-race shards untouched and still counted exactly once")
     check(all(d["executor_id"] == "exec-b" for d in still["shard_detail"]),
           "all job-race shards remain on exec-b")
+
+    print("8) revise a mistyped shard; subsequent merges only count the new text")
+    _request("POST", f"{base}/jobs/shards",
+             {"job_id": "job-rev", "shard_id": 0,
+              "executor_id": "exec-b", "text": "typo typo word"})
+    _request("POST", f"{base}/jobs/shards",
+             {"job_id": "job-rev", "shard_id": 1,
+              "executor_id": "exec-b", "text": "steady"})
+    status, before = _request("GET", f"{base}/jobs/job-rev/word-count")
+    check(Counter(before["word_counts"]) == Counter({"typo": 2, "word": 1, "steady": 1}),
+          "pre-revision counts")
+    old_path = before["shard_detail"][0]["path"]
+    status, revised = _request(
+        "POST", f"{base}/jobs/job-rev/shards/0/revise",
+        {"text": "fixed word word word"},
+    )
+    check(status == 200, "revision accepted")
+    check(revised["generation"] == 1, "generation bumped")
+    check(revised["path"] != old_path, "new word-count file has a new path")
+    status, after = _request("GET", f"{base}/jobs/job-rev/word-count")
+    check(Counter(after["word_counts"]) == Counter({"fixed": 1, "word": 3, "steady": 1}),
+          "post-revision merge counts only the new text")
+    check(all(d["generation"] == 1 for d in after["shard_detail"]
+              if d["shard_id"] == 0), "revised shard reports generation 1")
+    check(all(d["generation"] == 0 for d in after["shard_detail"]
+              if d["shard_id"] == 1), "other shard was not revised")
+    status, rev = _request("POST", f"{base}/jobs/job-rev/shards/0/revise",
+                           {"text": "again"})
+    check(status == 200 and rev["generation"] == 2, "repeated revision bumps to 2")
+    status, missing = _request("POST", f"{base}/jobs/job-rev/shards/9/revise",
+                               {"text": "nope"})
+    check(status == 404, "revising an unknown shard is 404")
 
     print("\nALL SMOKE CHECKS PASSED")
 

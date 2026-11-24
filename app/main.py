@@ -3,6 +3,8 @@
 Endpoints
 ---------
 POST /jobs/shards                 submit one text shard for one executor
+POST /jobs/{job}/shards/{n}/revise
+                                  replace a shard's text and word count
 GET  /jobs/{job_id}/word-count    merge per-shard word-count files
 POST /executors/decommission      hand a leaving executor's shards to its peer
 GET  /executors                   executor states and owned shards
@@ -24,6 +26,7 @@ from .schemas import (
     ExecutorStatus,
     FilesystemInfo,
     ShardInfo,
+    ShardRevision,
     ShardSubmit,
     WordCountResponse,
 )
@@ -68,6 +71,19 @@ def create_app(store: Store | None = None) -> FastAPI:
             shard_id=payload.shard_id,
             executor_id=payload.executor_id,
             text=payload.text,
+        )
+        return ShardInfo(**shard.to_info())
+
+    @app.post(
+        "/jobs/{job_id}/shards/{shard_id}/revise",
+        response_model=ShardInfo,
+        status_code=200,
+    )
+    def revise_shard(
+        job_id: str, shard_id: int, payload: ShardRevision
+    ) -> ShardInfo:
+        shard = app.state.store.revise_shard(
+            job_id=job_id, shard_id=shard_id, text=payload.text
         )
         return ShardInfo(**shard.to_info())
 

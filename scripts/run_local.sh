@@ -10,8 +10,9 @@ export SHUFFLE_ORIGINALS_DIR="$DATA/originals"
 export SHUFFLE_EXEC_A_DIR="$DATA/exec-a"
 export SHUFFLE_EXEC_B_DIR="$DATA/exec-b"
 export SHUFFLE_MANIFEST="$DATA/state/manifest.json"
+export SHUFFLE_RETIRED_DIR="$DATA/state/retired"
 mkdir -p "$SHUFFLE_ORIGINALS_DIR" "$SHUFFLE_EXEC_A_DIR" "$SHUFFLE_EXEC_B_DIR" \
-         "$(dirname "$SHUFFLE_MANIFEST")"
+         "$(dirname "$SHUFFLE_MANIFEST")" "$SHUFFLE_RETIRED_DIR"
 
 # Widened race window so the concurrency behaviour is easy to observe locally.
 export SHUFFLE_MERGE_READ_DELAY="${SHUFFLE_MERGE_READ_DELAY:-0}"

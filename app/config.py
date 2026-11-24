@@ -29,6 +29,13 @@ class Settings:
     manifest_path: str = field(
         default_factory=lambda: _path("SHUFFLE_MANIFEST", "/data/state/manifest.json")
     )
+    # Where superseded word-count files are parked so an already-accepted
+    # merge can still read the generation it snapshotted.  This directory
+    # must NOT live on either executor's tmpfs: moving the old file here is
+    # what reclaims its tmpfs bytes during a revision.
+    retired_dir: str | None = field(
+        default_factory=lambda: os.environ.get("SHUFFLE_RETIRED_DIR")
+    )
     # Artificial per-shard read delay, used by tests to widen the
     # merge/handoff race window. Seconds; 0 in normal operation.
     merge_read_delay: float = field(
